@@ -2563,7 +2563,7 @@ function aquaImportOldBackup(){
 })();
 </script>
 
-<!-- AQUA-DIRECT-SMS-GATEWAY-V1 -->
+<!-- AQUA-DIRECT-MOBILE-SMS-V2 -->
 <style id="aquaSmsGatewayStyle">
 #aquaSmsGatewayModal{position:fixed;inset:0;background:rgba(0,0,0,.48);display:none;align-items:center;justify-content:center;z-index:99999;padding:18px}
 #aquaSmsGatewayCard{width:min(520px,100%);background:#fff;border-radius:18px;padding:18px;box-shadow:0 12px 40px #0004}
@@ -2581,117 +2581,48 @@ function aquaImportOldBackup(){
     <textarea id="aquaSmsGatewayPreview" aria-label="SMS message"></textarea>
     <div id="aquaSmsGatewayActions">
       <button id="aquaSmsGatewayCancel" type="button">❌ Cancel</button>
-      <button id="aquaSmsGatewaySend" type="button">✅ OK & Send SMS</button>
+      <button id="aquaSmsGatewaySend" type="button">✅ Open Messages & Send</button>
     </div>
   </div>
 </div>
-<script id="aquaDirectSmsGatewayV1">
+<script id="aquaDirectMobileSmsV2">
 (function(){
-  if(window.__AQUA_DIRECT_SMS_GATEWAY_V1)return;
-  window.__AQUA_DIRECT_SMS_GATEWAY_V1=true;
-
-  /* The Gateway API key is the same key shown in the installed Aqua Super SMS Gateway app. */
-  var GATEWAY_KEY="ab53ccfe95a34b04";
-  var DESKTOP_GATEWAY="http://192.168.29.158:8765";
-  var MOBILE_GATEWAY="http://127.0.0.1:8765";
-  var MOBILE_FALLBACK_GATEWAY="http://192.168.29.158:8765";
+  if(window.__AQUA_DIRECT_MOBILE_SMS_V2)return;
+  window.__AQUA_DIRECT_MOBILE_SMS_V2=true;
   var pending=null;
-
-  function isMobile(){
-    return /Android|iPhone|iPad|iPod/i.test(String(navigator.userAgent||""));
-  }
-  function gatewayUrls(){
-    var out=[];
-    var saved="";
-    try{
-      saved=localStorage.getItem("AQUA_SMS_GATEWAY_URL")||"";
-      if(saved && !/^https?:\/\//i.test(saved))saved="";
-      saved=saved.replace(/\/+$/,"");
-    }catch(e){}
-    if(isMobile()){
-      /* On the phone always prefer localhost; LAN is only the fallback. */
-      out.push(MOBILE_GATEWAY);
-      out.push(saved);
-      out.push(MOBILE_FALLBACK_GATEWAY);
-    }else{
-      out.push(saved);
-      out.push(DESKTOP_GATEWAY);
-    }
-    return out.filter(function(v,i,a){return v && a.indexOf(v)===i;});
-  }
-  function gatewayUrl(){return gatewayUrls()[0]||DESKTOP_GATEWAY;}
-  function cleanPhone(x){
-    return String(x||"").replace(/[^0-9+]/g,"");
-  }
+  function cleanPhone(x){return String(x||"").replace(/[^0-9+]/g,"");}
   function showPreview(phone,msg,onOk){
     pending={phone:cleanPhone(phone),message:String(msg||""),onOk:onOk};
-    var modal=document.getElementById("aquaSmsGatewayModal");
-    document.getElementById("aquaSmsGatewayMeta").textContent="To: "+pending.phone+" • Gateway: "+gatewayUrl();
+    document.getElementById("aquaSmsGatewayMeta").textContent="To: "+pending.phone+" • Direct SMS via your phone";
     document.getElementById("aquaSmsGatewayPreview").value=pending.message;
-    var sendBtn=document.getElementById("aquaSmsGatewaySend");
-    sendBtn.disabled=false;
-    sendBtn.textContent="✅ OK & Send SMS";
-    modal.style.display="flex";modal.setAttribute("aria-hidden","false");
+    var b=document.getElementById("aquaSmsGatewaySend");
+    b.disabled=false;b.textContent="✅ Open Messages & Send";
+    var m=document.getElementById("aquaSmsGatewayModal");
+    m.style.display="flex";m.setAttribute("aria-hidden","false");
   }
   function closePreview(){
     pending=null;
-    var modal=document.getElementById("aquaSmsGatewayModal");
-    modal.style.display="none";modal.setAttribute("aria-hidden","true");
+    var m=document.getElementById("aquaSmsGatewayModal");
+    m.style.display="none";m.setAttribute("aria-hidden","true");
   }
-  async function sendDirect(phone,msg){
-    var urls=gatewayUrls();
-    var lastErr=null;
-    for(var i=0;i<urls.length;i++){
-      var base=urls[i];
-      try{
-        var body=new URLSearchParams();
-        body.set("key",GATEWAY_KEY);
-        body.set("phone",cleanPhone(phone));
-        body.set("message",String(msg||""));
-        var opts={method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:body.toString()};
-        try{opts.targetAddressSpace=(base.indexOf("127.0.0.1")>=0||base.indexOf("localhost")>=0)?"loopback":"local";}catch(e){}
-        var controller=null;
-        var timer=null;
-        if(window.AbortController){
-          controller=new AbortController();
-          opts.signal=controller.signal;
-          timer=setTimeout(function(){try{controller.abort();}catch(e){}},5000);
-        }
-        var res=await fetch(base+"/",opts);
-        if(timer)clearTimeout(timer);
-        var data=await res.json();
-        if(!data || data.ok!==true)throw new Error(data&&data.error?data.error:"Gateway SMS failed");
-        try{localStorage.setItem("AQUA_SMS_GATEWAY_URL",base);}catch(e){}
-        /*
-         * Gateway accepted the SMS request successfully. Do not block the
-         * Aqua Super entry on the optional SENT/DELIVERED status callback.
-         * The gateway/phone has already accepted the SIM send request.
-         */
-        return data;
-      }catch(err){lastErr=err;}
-    }
-    throw lastErr||new Error("Gateway connection failed");
-  }
-  async function confirmSend(){
+  function confirmSend(){
     if(!pending)return;
     var p=pending;
-    var editor=document.getElementById("aquaSmsGatewayPreview");
-    p.message=editor ? String(editor.value||"") : p.message;
-    var sendBtn=document.getElementById("aquaSmsGatewaySend");
+    p.message=String(document.getElementById("aquaSmsGatewayPreview").value||"");
+    if(!p.phone){alert("Customer mobile number nahi hai.");return;}
     if(!p.message.trim()){alert("SMS message khali nahi ho sakta.");return;}
-    sendBtn.disabled=true;sendBtn.textContent="⏳ Sending...";
+    var b=document.getElementById("aquaSmsGatewaySend");
+    b.disabled=true;b.textContent="⏳ Opening Messages...";
     try{
-      await sendDirect(p.phone,p.message);
-      sendBtn.textContent="✅ Sent";
-      sendBtn.disabled=true;
+      /* Save the confirmed entry, then hand off to Android's default SMS app.
+         The customer-facing SMS is not sent until the user taps Send there. */
       if(typeof p.onOk==="function")p.onOk();
-      setTimeout(function(){
-        closePreview();
-        alert("✅ SMS successfully sent.");
-      },700);
+      var uri="sms:"+p.phone+"?body="+encodeURIComponent(p.message);
+      closePreview();
+      window.location.href=uri;
     }catch(err){
-      sendBtn.disabled=false;sendBtn.textContent="✅ OK & Send SMS";
-      alert("❌ SMS send nahi hua.\n\nGateway check karein:\n"+gatewayUrl()+"\n\n"+(err&&err.message?err.message:"Connection failed"));
+      b.disabled=false;b.textContent="✅ Open Messages & Send";
+      alert("Messages app open nahi hua. "+(err&&err.message?err.message:"Please try again."));
     }
   }
   document.getElementById("aquaSmsGatewayCancel").onclick=closePreview;
@@ -2700,7 +2631,6 @@ function aquaImportOldBackup(){
     if(e.target===this)closePreview();
   });
 
-  /* Save + Send SMS: show the exact message first; only save after user confirms. */
   window.saveEntrySMS=function(){
     try{
       var c=cget(document.getElementById("en").value);
@@ -2713,23 +2643,18 @@ function aquaImportOldBackup(){
       var e={date:document.getElementById("dt").value,name:c.name,jg:jg,je:je,cg:cg,ce:ce,amount:amount,paid:p,previousDue:s.due,createdAt:new Date().toISOString()};
       var phone=cleanPhone(c.mobile);
       if(!phone){alert("Customer mobile number nahi hai.");return;}
-      var msg=message(e,c);
-      showPreview(phone,msg,function(){
+      showPreview(phone,message(e,c),function(){
         db.entries.push(e);c.updatedAt=new Date().toISOString();save();
-        clearDailyEntryAmountBox();
-        aquaClearEntryCustomer();
-        /* Stay on Daily Entry so the next customer can be searched and entered immediately. */
+        clearDailyEntryAmountBox();aquaClearEntryCustomer();
       });
     }catch(err){alert("SMS preview nahi ban saka: "+err.message);}
   };
-
   window.sendSMS=function(e,c){
     if(!e||!c)return;
     var phone=cleanPhone(c.mobile);
     if(!phone){alert("Customer mobile number nahi hai.");return;}
     showPreview(phone,message(e,c),function(){});
   };
-
   window.sendReminderSMS=function(encodedName){
     try{
       var c=cget(dec(encodedName));if(!c){alert("Customer nahi mila.");return;}
@@ -2738,7 +2663,6 @@ function aquaImportOldBackup(){
       showPreview(phone,paymentReminderMessage(c),function(){});
     }catch(err){alert("Reminder SMS preview nahi khul saka: "+err.message);}
   };
-
   window.sendWaterReminderSMS=function(encodedName){
     try{
       var c=cget(dec(encodedName));if(!c){alert("Customer nahi mila.");return;}
@@ -2748,7 +2672,6 @@ function aquaImportOldBackup(){
       showPreview(phone,waterReminderMessage(c,days),function(){});
     }catch(err){alert("Water reminder SMS preview nahi khul saka: "+err.message);}
   };
-
   window.sendLatestSMS=function(encodedName){
     try{
       var c=cget(dec(encodedName));if(!c){alert("Customer nahi mila.");return;}
@@ -2757,15 +2680,12 @@ function aquaImportOldBackup(){
       window.sendSMS(es[es.length-1],c);
     }catch(err){alert("SMS preview nahi khul saka: "+err.message);}
   };
-
-  /* Notes / custom SMS also uses the same verify screen and direct gateway. */
   window.aquaOpenSms=function(name,phone,due){
     var amount=Number(due)||0;
     if(amount<=0){alert("Is customer ka due amount nahi hai.");return;}
     var msg="Hello "+(name||"Customer")+" Ji,\n\nAapka Aqua Super ka ₹"+amount.toFixed(0)+" payment due hai.\nAapse request hai ki please apna pending payment suvidha anusar kar dein.\nPayment karne ke baad please hume inform kar dein.\n\nThank you – Aqua Super";
     showPreview(phone,msg,function(){});
   };
-
   window.aquaDirectSmsGatewaySend=function(phone,msg,done){
     showPreview(phone,msg,done||function(){});
   };
