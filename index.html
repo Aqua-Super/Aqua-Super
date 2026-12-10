@@ -655,7 +655,7 @@ function entry(){
  document.getElementById("main").innerHTML=
  '<div class="form"><h2>🚚 Daily Entry</h2>'+
  '<label>Date</label><input id="dt" type="date" value="'+dateNow()+'">'+
- '<label>🔎 Search Customer</label><input id="entrySearch" oninput="filterEntryCustomers()" placeholder="Naam ya mobile number likhein..." autocomplete="off">'+
+ '<label>🔎 Search Customer</label><input id="entrySearch" oninput="filterEntryCustomers()" placeholder="Naam, mobile number ya address likhein..." autocomplete="off">'+
  '<div id="entryResult" style="margin-top:10px"></div>'+
  '<input id="en" type="hidden">'+
  '<div class="row"><div><label>Address</label><input id="ea" readonly></div><div><label>Mobile</label><input id="em" readonly></div></div>'+
@@ -689,7 +689,10 @@ function filterEntryCustomers(){
  var matches=[];
  for(var i=0;i<list.length;i++){
    var c=list[i];
-   if(c.name.toLowerCase().indexOf(q)>=0 || String(c.mobile).indexOf(q)>=0) matches.push(c);
+   var name=String(c.name||"").toLowerCase();
+   var mobile=String(c.mobile||c.phone||"").toLowerCase();
+   var address=String(c.address||"").toLowerCase();
+   if(name.indexOf(q)>=0 || mobile.indexOf(q)>=0 || address.indexOf(q)>=0) matches.push(c);
  }
  if(matches.length===0){
    result.innerHTML='<div class="small">Customer nahi mila.</div>';
